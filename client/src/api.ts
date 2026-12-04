@@ -21,8 +21,8 @@ export type PlanItem = { recipeId: string; name: string; category: string; servi
 export type PlanDay = { day: number; meals: { slot: string; items: PlanItem[] }[]; totals: { calories: number; protein: number; carbs: number; fat: number; fibre: number } }
 export type ApiPlan = { _id?: string; name: string; targetCalories: number; dietType: string; days: PlanDay[]; createdAt?: string }
 
-export type ChatReply = { kind: 'text' | 'recipes' | 'plan'; reply: string; recipes?: ApiRecipe[]; plan?: ApiPlan }
-export type ChatRow = { role: 'user' | 'assistant'; content: string; kind: 'text' | 'recipes' | 'plan'; recipeIds: string[]; plan: ApiPlan | null }
+export type ChatReply = { kind: 'text' | 'recipes' | 'plan'; reply: string; recipes?: ApiRecipe[]; plan?: ApiPlan; aiUsed?: boolean }
+export type ChatRow = { role: 'user' | 'assistant'; content: string; kind: 'text' | 'recipes' | 'plan'; recipeIds: string[]; plan: ApiPlan | null; aiUsed?: boolean }
 
 export type BodyStats = { age: number; gender: 'male' | 'female'; heightCm: number; weightKg: number; activityLevel: string; goal: string }
 

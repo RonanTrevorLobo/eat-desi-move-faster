@@ -5,12 +5,13 @@
 cd server
 npm test
 ```
-23 tests with Node's built-in test runner (no extra library):
+27 tests with Node's built-in test runner (no extra library):
 - `calories.test.js`: BMR / calorie / macro formula
 - `classify.test.js`: diet type, category, region and meal guessing
 - `aisle.test.js`: shopping-aisle guessing
 - `mealPlanner.test.js`: 4 meals a day, 7 days a week, servings 0.5–3, max cooking time, diet rules
 - `chat-utils.test.js`: allergy filter and pantry matching
+- `aiService.test.js`: the AI call, tested against a fake AI server (request format, reply parsing, error handling, prompt content)
 
 ## 2. Manual test checklist (do this before the demo)
 Start both terminals first (API on 3000, website on 5173).

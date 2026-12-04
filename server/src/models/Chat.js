@@ -12,6 +12,7 @@ const chatSchema = new mongoose.Schema(
         kind: { type: String, enum: ['text', 'recipes', 'plan'], default: 'text' },
         recipeIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Recipe' }],
         plan: { type: mongoose.Schema.Types.Mixed, default: null },
+        aiUsed: { type: Boolean, default: false }, // true when an AI model wrote this reply
         createdAt: { type: Date, default: Date.now },
       },
     ],
