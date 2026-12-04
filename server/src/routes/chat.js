@@ -74,9 +74,9 @@ router.post('/', async (req, res) => {
   const userMessage = { role: 'user', content: message, kind: 'text' };
   let answer; // the bot message we will save and return
 
-  if (/plan|week|daily|7.?day/i.test(message)) {
+  if (/\b(plans?|weekly|week|daily|7[- ]?day)\b/i.test(message)) { // whole words only: "plant based" or "weekend" must not match
     // ---- Meal plan request: built by our planner, no AI needed ----
-    const days = /week|7.?day/i.test(message) ? 7 : 1;
+    const days = /\b(weekly|week|7[- ]?day)\b/i.test(message) ? 7 : 1;
     const plan = await buildPlanFor({ dietType: diet, allergies: user.allergies, maxTime, targetCalories: kcal, days });
     if (!plan) return res.status(400).json({ error: 'No recipes found. Ask your team to run "npm run seed" in the server folder.' });
 
@@ -100,12 +100,13 @@ router.post('/', async (req, res) => {
       } catch (err) {
         console.error(err.message); // the user still gets recipe cards below
       }
+      const aiUsed = Boolean(reply); // true only when the AI model wrote the sentence
       if (!reply) {
         reply = pantry.length
           ? `With ${pantry.length} pantry item${pantry.length > 1 ? 's' : ''}, these ${diet.toLowerCase()} dishes need the fewest extras:`
           : 'Here are balanced picks that fit your time and calories:';
       }
-      answer = { kind: 'recipes', reply, recipes: suggestions };
+      answer = { kind: 'recipes', reply, recipes: suggestions, aiUsed };
     }
   }
 
@@ -116,6 +117,7 @@ router.post('/', async (req, res) => {
     kind: answer.kind,
     recipeIds: answer.recipes?.map((r) => r._id) || [],
     plan: answer.plan || null,
+    aiUsed: Boolean(answer.aiUsed),
   });
   chat.messages = chat.messages.slice(-60); // keep the last 60 only
   await chat.save();
