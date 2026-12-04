@@ -14,6 +14,12 @@ FSD Mini Project · B.M.S. College of Engineering · Group 2 · SDG 3 (Good Heal
 - **Shopping list** grouped by aisle, built from any recipe or plan
 - 4 colour themes × light/dark, works on phones (bottom navigation) and desktop
 
+## The AI model
+Chef AI's written replies come from a large language model (LLM). Our server first picks the recipes from the database, then asks the model to write a short, friendly reply about *those* recipes (`server/src/utils/aiService.js`). The model never chooses recipes or changes the cards, and meal plans are built by our own planner.
+- Works with any OpenAI-compatible chat API. We use **Google Gemini** (free tier) through its OpenAI-compatible address.
+- Settings live in `server/.env` (local) or the host's Environment Variables (live): `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`. **The key is never stored in GitHub.**
+- Replies that an AI wrote show "reply written by an AI model" under the chat message. If the key is missing or the AI service is down, the app still shows the recipe cards with a fixed sentence.
+
 ## Tech stack (MERN)
 | Layer | Technology |
 |---|---|

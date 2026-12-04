@@ -39,7 +39,7 @@ Error format: validation problems → HTTP 400 `{ "errors": ["..."] }`; everythi
 ## Chef AI and meal plans
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | /chat | 🔒 | `{message,pantry[],diet,maxTime,kcal}` → `{kind:'plan'\|'recipes'\|'text', reply, plan?, recipes?}`. Messages containing *plan / week / daily / 7 day* return a meal plan; everything else returns up to 3 recipe cards plus an AI (or fallback) sentence |
+| POST | /chat | 🔒 | `{message,pantry[],diet,maxTime,kcal}` → `{kind:'plan'\|'recipes'\|'text', reply, plan?, recipes?, aiUsed?}`. Messages containing *plan / week / daily / 7 day* return a meal plan; everything else returns up to 3 recipe cards plus an AI (or fallback) sentence. `aiUsed` is `true` when an AI model wrote the sentence |
 | GET | /chat | 🔒 | Saved chat history |
 | DELETE | /chat | 🔒 | Clear chat |
 | POST | /plans/generate | 🔒 | `{days:1\|7, calories?, diet?, maxTime?}` → plan (not saved). Same planner the chat uses |
