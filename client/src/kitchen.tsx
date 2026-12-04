@@ -6,7 +6,7 @@ import { PlanView } from './plans'
 import { MacroRings, Thumb, type Ctx } from './shared'
 import { Button, Card, Chip, Icon, Mascot, Slider, Stat, Tag, inputCls } from './ui'
 
-type Msg = { id: number; who: 'bot' | 'me'; kind: 'text' | 'recipes' | 'plan' | 'error'; text: string; recipes?: Recipe[]; pantry?: string[]; plan?: ApiPlan; retry?: string }
+type Msg = { id: number; who: 'bot' | 'me'; kind: 'text' | 'recipes' | 'plan' | 'error'; text: string; recipes?: Recipe[]; pantry?: string[]; plan?: ApiPlan; retry?: string; ai?: boolean }
 const SAMPLE = ['paneer', 'spinach', 'rice', 'curd', 'onion', 'tomato', 'atta']
 
 function TradingCard({ r, pantry, ctx }: { r: Recipe; pantry: string[]; ctx: Ctx }) {
@@ -55,7 +55,7 @@ export function Kitchen({ ctx, pantry, setPantry, initDiet = 'Vegetarian', initK
     if (ctx.status !== 'ready') return
     api.getChat().then((rows) => setMsgs(rows.map((m): Msg => ({
       id: idRef.current++, who: m.role === 'user' ? 'me' : 'bot', kind: m.kind, text: m.content,
-      recipes: m.recipeIds.map((id) => byId.get(id)).filter(Boolean) as Recipe[], pantry, plan: m.plan ?? undefined,
+      recipes: m.recipeIds.map((id) => byId.get(id)).filter(Boolean) as Recipe[], pantry, plan: m.plan ?? undefined, ai: m.aiUsed,
     })))).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctx.status])
@@ -70,7 +70,7 @@ export function Kitchen({ ctx, pantry, setPantry, initDiet = 'Vegetarian', initK
       const pan = Array.from(new Set([...pan0, ...ALL_ING.filter((i) => new RegExp(`\\b${i}\\b`).test(s))]))
       const res = await api.sendChat({ message: t, pantry: pan, diet, maxTime, kcal }) // POST /api/chat
       setMsgs((x) => [...x, {
-        id: idRef.current++, who: 'bot', kind: res.kind, text: res.reply, pantry: pan, plan: res.plan,
+        id: idRef.current++, who: 'bot', kind: res.kind, text: res.reply, pantry: pan, plan: res.plan, ai: res.aiUsed,
         recipes: res.recipes?.map((r) => byId.get(r._id) ?? toUi(r)),
       }])
     } catch (e) {
@@ -124,7 +124,7 @@ export function Kitchen({ ctx, pantry, setPantry, initDiet = 'Vegetarian', initK
                   {m.kind === 'error' && <div className="mt-3"><Button variant="danger" onClick={() => send(m.retry!)}>Try again</Button></div>}</div></div>
               {m.recipes && <div className="space-y-5 sm:pl-11">{m.recipes.map((r) => <TradingCard key={r.id} r={r} pantry={m.pantry ?? []} ctx={ctx} />)}</div>}
               {m.plan && <div className="sm:pl-11"><PlanView plan={m.plan} ctx={ctx} /></div>}
-              {m.kind !== 'error' && <p className="text-xs font-bold uppercase tracking-[.12em] text-smute sm:pl-11">Based on 1,000+ recipes in our database</p>}
+              {m.kind !== 'error' && <p className="text-xs font-bold uppercase tracking-[.12em] text-smute sm:pl-11">Based on 1,000+ recipes in our database{m.ai && ' · reply written by an AI model'}</p>}
             </div>))}
           {typing && (
             <div className="flex gap-2 items-end" role="status" aria-label="Chef AI is typing"><Mascot size={36} />
