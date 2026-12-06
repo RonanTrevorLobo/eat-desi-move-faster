@@ -4,9 +4,19 @@ import { api, type ApiPlan } from './api'
 import { IngredientPicker } from './pantry'
 import { PlanView } from './plans'
 import { MacroRings, Thumb, type Ctx } from './shared'
-import { Button, Card, Chip, Icon, Mascot, Slider, Stat, Tag, inputCls } from './ui'
+import { Button, CHIP_FIT, Card, Chip, Icon, Mascot, Slider, Stat, Tag, inputCls } from './ui'
 
 type Msg = { id: number; who: 'bot' | 'me'; kind: 'text' | 'recipes' | 'plan' | 'error'; text: string; recipes?: Recipe[]; pantry?: string[]; plan?: ApiPlan; retry?: string; ai?: boolean }
+/** Chat text: **bold** is shown bold, "* " or "- " lines become bullets. Everything else stays plain text. */
+function Rich({ text }: { text: string }) {
+  return (<>{text.split('\n').map((line, i) => {
+    const bullet = /^\s*[*-]\s+/.test(line)
+    const parts = line.replace(/^\s*[*-]\s+/, '').split(/(\*\*[^*]+\*\*)/g).map((p, j) => /^\*\*[^*]+\*\*$/.test(p)
+      ? <strong key={j}>{p.slice(2, -2)}</strong>
+      : p.replace(/(^|\s)\*([^*\n]+)\*(?=\s|[.,;:!?]|$)/g, '$1$2')) // a stray *word* loses its asterisks
+    return <span key={i} className={`block ${line.trim() ? '' : 'h-2'}`}>{bullet && '• '}{parts}</span>
+  })}</>)
+}
 const SAMPLE = ['paneer', 'spinach', 'rice', 'curd', 'onion', 'tomato', 'atta']
 
 function TradingCard({ r, pantry, ctx }: { r: Recipe; pantry: string[]; ctx: Ctx }) {
@@ -90,11 +100,11 @@ export function Kitchen({ ctx, pantry, setPantry, initDiet = 'Vegetarian', initK
             <span className="flex items-center gap-3"><span className="font-display text-5xl outline-num leading-none">01</span><span className="font-display text-3xl">My Pantry</span><Tag className="!bg-ac !text-acfg">{pantry.length}</Tag></span>
             <span className={`transition ${open ? 'rotate-180' : ''}`}><Icon n="chevron" /></span>
           </button>
-          {open && <div className="px-5 pb-5"><IngredientPicker items={pantry} setItems={setPantry} /></div>}
+          {open && <div className="px-5 pb-5"><IngredientPicker items={pantry} setItems={setPantry} suggestions={ctx.ingredientNames} /></div>}
         </Card>
         <Card className="p-5 space-y-5">
           <div className="flex items-center gap-3"><span className="font-display text-5xl outline-num leading-none">02</span><span className="font-display text-3xl">Your Goals</span></div>
-          <div><p className="text-xs font-extrabold uppercase tracking-[.16em] mb-2">Diet type</p><div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">{DIETS.map((d) => <Chip key={d} selected={diet === d} onClick={() => setDiet(d)}>{d}</Chip>)}</div></div>
+          <div><p className="text-xs font-extrabold uppercase tracking-[.16em] mb-2">Diet type</p><div className="flex flex-wrap gap-2">{DIETS.map((d) => <Chip key={d} className={CHIP_FIT} selected={diet === d} onClick={() => setDiet(d)}>{d}</Chip>)}</div></div>
           <Slider label="Max time per dish" value={maxTime} min={10} max={240} step={5} unit="MIN" onChange={setMaxTime} />
           <Slider label="Daily calories" value={kcal} min={1200} max={3200} step={50} unit="KCAL" onChange={setKcal} />
         </Card>
@@ -120,11 +130,11 @@ export function Kitchen({ ctx, pantry, setPantry, initDiet = 'Vegetarian', initK
           ) : (
             <div key={m.id} className="space-y-3 rise">
               <div className="flex gap-2 items-end"><span className="shrink-0 hidden sm:block"><Mascot size={36} /></span>
-                <div className={`${bubble} max-w-[92%] rounded-bl-sm ${m.kind === 'error' ? 'bg-[#FFE0E3] text-[#7A1626] !border-[#A82A3D]' : 'bg-tint'}`}>{m.text}
+                <div className={`${bubble} max-w-[92%] rounded-bl-sm ${m.kind === 'error' ? 'bg-[#FFE0E3] text-[#7A1626] !border-[#A82A3D]' : 'bg-tint'}`}><Rich text={m.text} />
                   {m.kind === 'error' && <div className="mt-3"><Button variant="danger" onClick={() => send(m.retry!)}>Try again</Button></div>}</div></div>
               {m.recipes && <div className="space-y-5 sm:pl-11">{m.recipes.map((r) => <TradingCard key={r.id} r={r} pantry={m.pantry ?? []} ctx={ctx} />)}</div>}
               {m.plan && <div className="sm:pl-11"><PlanView plan={m.plan} ctx={ctx} /></div>}
-              {m.kind !== 'error' && <p className="text-xs font-bold uppercase tracking-[.12em] text-smute sm:pl-11">Based on 1,000+ recipes in our database{m.ai && ' · reply written by an AI model'}</p>}
+              {m.kind !== 'error' && (m.recipes?.length || m.plan || m.ai) && <p className="text-xs font-bold uppercase tracking-[.12em] text-smute sm:pl-11">{[(m.recipes?.length || m.plan) && 'Based on 1,000+ recipes in our database', m.ai && 'Reply written by an AI model'].filter(Boolean).join(' · ')}</p>}
             </div>))}
           {typing && (
             <div className="flex gap-2 items-end" role="status" aria-label="Chef AI is typing"><Mascot size={36} />

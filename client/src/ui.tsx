@@ -119,18 +119,18 @@ export function Sheet({ open, onClose, title, children, side }: { open: boolean;
   }, [open, onClose])
   if (!open) return null
   const pos = side
-    ? 'bottom-0 inset-x-0 max-h-[90vh] rounded-t-[2rem] md:inset-x-auto md:top-0 md:right-0 md:w-[440px] md:max-h-none md:h-full md:rounded-t-none md:rounded-l-[2rem]'
-    : 'bottom-0 inset-x-0 max-h-[92vh] rounded-t-[2rem] md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[640px] md:max-h-[90vh] md:rounded-[2rem]'
+    ? 'bottom-0 inset-x-0 max-h-[90dvh] rounded-t-[2rem] md:inset-x-auto md:top-0 md:right-0 md:w-[440px] md:max-h-none md:h-full md:rounded-t-none md:rounded-l-[2rem]'
+    : 'bottom-0 inset-x-0 max-h-[90dvh] rounded-t-[2rem] md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[640px] md:max-h-[90dvh] md:rounded-[2rem]'
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal aria-label={title}>
       <div className="absolute inset-0 bg-black/65" onClick={onClose} />
       <div className={`rise absolute bg-sf text-sfg flex flex-col border-4 border-ink shadow-2xl ${pos}`}>
         <div className="md:hidden mx-auto mt-2 h-1.5 w-12 rounded-full bg-sfg/30" />
         <div className="flex items-center justify-between pl-5 pr-2 pt-2">
-          <h2 className="text-3xl leading-none py-2">{title}</h2>
+          <h2 className="text-3xl leading-none py-2 min-w-0 break-words">{title}</h2>
           <IconButton label="Close" onClick={onClose}><Icon n="x" /></IconButton>
         </div>
-        <div className="overflow-y-auto px-5 pb-6 pt-2 flex-1">{children}</div>
+        <div className="overflow-y-auto overflow-x-hidden min-w-0 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 flex-1">{children}</div>
       </div>
     </div>
   )
@@ -150,3 +150,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Select'
     </Field>
   )
 }
+
+/** Add to a <Chip className={CHIP_FIT}> so chip rows can WRAP onto several lines and shrink a little on small screens,
+ *  instead of running off the side of the page. */
+export const CHIP_FIT = '!min-h-10 !px-[clamp(.6rem,2.8vw,1rem)] !text-[length:clamp(.78rem,3.2vw,1rem)]'
