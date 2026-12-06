@@ -10,6 +10,7 @@ import { Auth } from './auth'
 import { Profile } from './profile'
 import { GrocerySheet, type GroceryOps } from './grocery'
 import { SavedPlans } from './plans'
+import { buildIngredientIndex } from './suggest'
 import { RecipeDetail, type Ctx, type Tab } from './shared'
 import { THEMES, type Mode, type ThemeId } from './theme'
 import { Button, Card, Chip, Icon, IconButton, Sheet } from './ui'
@@ -50,6 +51,9 @@ export default function App() {
     addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f)
   }, [])
 
+  // Switching tabs: go back to the top, close any open sheet and show the header details again
+  useEffect(() => { window.scrollTo({ top: 0 }); setOpen(null); setCart(false); setThemeSheet(false); setExpanded(true) }, [tab])
+
   // 1. Load all recipes from the database (GET /api/recipes). Anyone may see them, even guests.
   const loadRecipes = useCallback(() => {
     setStatus('loading')
@@ -71,6 +75,7 @@ export default function App() {
   }, [user?._id])
 
   const recipes = useMemo(() => raw.map((r) => toUi(r, user?._id)), [raw, user?._id])
+  const ingredientNames = useMemo(() => buildIngredientIndex(recipes), [recipes]) // for the autocomplete boxes
   const say = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2400) }
   // Guests can browse, but saving things needs an account: show a message, then the login screen
   const needLogin = (msg: string) => { say(msg); setTimeout(() => setGuest(false), 1300) }
@@ -85,7 +90,7 @@ export default function App() {
   }
 
   const ctx: Ctx = {
-    recipes, favs, pantry, status, reload: loadRecipes, loggedIn: !!user, say, isFav: (id) => favs.includes(id),
+    recipes, ingredientNames, favs, pantry, status, reload: loadRecipes, loggedIn: !!user, say, isFav: (id) => favs.includes(id),
     toggleFav: (id) => {
       if (!user) return needLogin('Log in to save recipes')
       const had = favs.includes(id)
@@ -97,9 +102,9 @@ export default function App() {
       api.addRecipesToGrocery(rs.map((r) => r.id), only).then((list) => { setGrocery(list); say('Added to shopping list') }).catch(fail)
     },
     openRecipe: setOpen,
-    editRecipe: (r) => { setEditing(r); setFormKey((k) => k + 1); setTab('add'); scrollTo({ top: 0 }) },
+    editRecipe: (r) => { setOpen(null); setEditing(r); setFormKey((k) => k + 1); setTab('add'); scrollTo({ top: 0 }) },
     deleteRecipe: (id) => {
-      api.deleteRecipe(id).then(() => { setRaw((l) => l.filter((r) => r._id !== id)); setFavs((f) => f.filter((x) => x !== id)); say('Recipe deleted') }).catch(fail)
+      api.deleteRecipe(id).then(() => { setOpen(null); setRaw((l) => l.filter((r) => r._id !== id)); setFavs((f) => f.filter((x) => x !== id)); say('Recipe deleted') }).catch(fail)
     },
     go: (t) => { if (t === 'add') { setEditing(undefined); setFormKey((k) => k + 1) } setTab(t); scrollTo({ top: 0 }) },
   }
@@ -177,14 +182,14 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex flex-wrap justify-between gap-3"><span className="font-display text-2xl">Fueled by desi food</span><span className="max-w-md text-hdfg/80">Nutrition values are approximate per serving and not medical advice.</span></div>
       </footer>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-hd text-hdfg border-t-4 border-ac grid grid-cols-4 gap-1 p-1.5 pb-[max(.375rem,env(safe-area-inset-bottom))]" aria-label="Main">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-hd text-hdfg border-t-4 border-ac grid grid-cols-4 gap-1 p-1.5 pb-[max(.375rem,env(safe-area-inset-bottom))] w-full max-w-full overflow-hidden" aria-label="Main">
         {TABS.map(([id, l, ic]) => (
-          <button key={id} onClick={() => ctx.go(id)} aria-current={tab === id} className={`min-h-16 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold transition-all active:scale-90 ${tab === id ? 'bg-ac text-acfg border-2 border-ink -translate-y-1 shadow-[2px_3px_0_var(--sh)]' : ''}`}>
-            <Icon n={ic} filled={tab === id && id === 'saved'} />{l}</button>))}
+          <button key={id} onClick={() => ctx.go(id)} aria-current={tab === id} className={`min-h-14 min-w-0 px-0.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 text-[length:clamp(10px,2.9vw,13px)] leading-tight text-center font-extrabold transition-all active:scale-90 ${tab === id ? 'bg-ac text-acfg border-2 border-ink -translate-y-1 shadow-[2px_3px_0_var(--sh)]' : ''}`}>
+            <Icon n={ic} filled={tab === id && id === 'saved'} /><span className="block max-w-full truncate">{l}</span></button>))}
       </nav>
 
       <RecipeDetail r={open} ctx={ctx} onClose={() => setOpen(null)} />
-      <GrocerySheet open={cart} onClose={() => setCart(false)} grocery={grocery} ops={groceryOps} />
+      <GrocerySheet open={cart} onClose={() => setCart(false)} grocery={grocery} ops={groceryOps} suggestions={ingredientNames} />
       <Sheet open={themeSheet} onClose={() => setThemeSheet(false)} title="Theme" side>
         <ThemePicker compact theme={theme} setTheme={(t) => { setTheme(t); if (user) api.saveProfile({ theme: t }).then(setUser).catch(() => {}) }} mode={mode} setMode={setMode} onSettings={() => { setThemeSheet(false); ctx.go('settings') }} />
       </Sheet>
