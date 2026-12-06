@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { DIETS, ZONES, dietOk, type Recipe } from './data'
 import { RecipeCard, type Ctx, type Variant } from './shared'
-import { Button, Chip, Icon, Sheet, Slider, Toggle, inputCls } from './ui'
+import { Button, CHIP_FIT, Chip, Icon, Sheet, Slider, Toggle, inputCls } from './ui'
 
 export type Filters = { regions: string[]; diet: string; maxTime: number; kcalMin: number; kcalMax: number; sort: string; mine: boolean }
 export const DEFAULT_F: Filters = { regions: [], diet: 'Any', maxTime: 240, kcalMin: 0, kcalMax: 1000, sort: 'Name', mine: false }
@@ -11,7 +11,21 @@ const CYCLE: [Variant, string][] = [
   ['feature', 'lg:col-span-3 lg:row-span-2'], ['row', 'lg:col-span-3'], ['row', 'lg:col-span-3'],
   ['tall', 'lg:col-span-2 lg:row-span-3'], ['row', 'lg:col-span-4'], ['tall', 'lg:col-span-2 lg:row-span-2'], ['tall', 'lg:col-span-2 lg:row-span-2'],
 ]
+/** true on phones (under 640px wide) */
+function useIsPhone() {
+  const q = '(max-width: 639px)'
+  const [phone, setPhone] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(q).matches)
+  useEffect(() => {
+    const m = matchMedia(q); const on = () => setPhone(m.matches)
+    on(); m.addEventListener('change', on); return () => m.removeEventListener('change', on)
+  }, [])
+  return phone
+}
+
 export function Bento({ list, ctx }: { list: Recipe[]; ctx: Ctx }) {
+  const phone = useIsPhone()
+  // phones: a compact single-column list (small picture left, details right). Laptops/desktops keep the big mosaic.
+  if (phone) return <div className="flex flex-col gap-3 pt-3">{list.map((r) => <div key={r.id} className="rise min-w-0"><RecipeCard r={r} ctx={ctx} variant="list" /></div>)}</div>
   return (
     <div className="grid sm:grid-cols-2 lg:grid-cols-6 lg:auto-rows-[190px] gap-x-5 gap-y-7 lg:grid-flow-dense pt-3">
       {list.map((r, i) => { const [v, span] = CYCLE[i % 7]; return <div key={r.id} className={`rise ${span} ${v === 'feature' ? 'sm:col-span-2' : ''}`}><RecipeCard r={r} ctx={ctx} variant={v} /></div> })}
@@ -48,10 +62,10 @@ export function Recipes({ ctx }: { ctx: Ctx }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search dish, region or ingredient" aria-label="Search recipes" className={`${inputCls} pl-11 rounded-full`} /></div>
         <Button variant="dark" onClick={() => { setDraft(f); setOpen(true) }}><Icon n="sliders" size={18} /><span className="hidden sm:inline">Filters</span>{active.length > 0 && <span className="size-6 rounded-full bg-ac text-acfg text-sm grid place-items-center">{active.length}</span>}</Button>
       </div>
-      <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 py-1" role="group" aria-label="Region">
-        <Chip onBg selected={!f.regions.length && !f.mine} onClick={() => setRegion(null)}>All</Chip>
-        {ZONES.map((z) => <Chip onBg key={z} selected={f.regions.length === 1 && f.regions[0] === z} onClick={() => setRegion(z)}>{z}</Chip>)}
-        <Chip onBg selected={f.mine} onClick={() => setF({ ...f, mine: !f.mine, regions: [] })}>My recipes</Chip>
+      <div className="flex flex-wrap gap-2 py-1" role="group" aria-label="Region">
+        <Chip onBg className={CHIP_FIT} selected={!f.regions.length && !f.mine} onClick={() => setRegion(null)}>All</Chip>
+        {ZONES.map((z) => <Chip onBg className={CHIP_FIT} key={z} selected={f.regions.length === 1 && f.regions[0] === z} onClick={() => setRegion(z)}>{z}</Chip>)}
+        <Chip onBg className={CHIP_FIT} selected={f.mine} onClick={() => setF({ ...f, mine: !f.mine, regions: [] })}>My recipes</Chip>
       </div>
       {active.length > 0 && <div className="flex flex-wrap gap-2 items-center">{active.map(([l, rm]) => <Chip key={l} selected onRemove={rm}>{l}</Chip>)}<Button variant="ghost" className="underline" onClick={() => setF(DEFAULT_F)}>Reset</Button></div>}
       {ctx.status === 'loading' ? (

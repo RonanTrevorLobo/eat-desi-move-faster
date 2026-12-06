@@ -88,7 +88,7 @@ export function AddRecipe({ editing, onSave, onDone, ctx }: { editing?: Recipe; 
         {step === 2 && (<>
           <h2 className="text-4xl leading-none">Ingredients and time</h2>
           <div><p className="text-xs font-extrabold uppercase tracking-[.14em] mb-2">Ingredients *</p>
-            <IngredientPicker items={d.ings} setItems={(fn) => setD((x) => ({ ...x, ings: fn(x.ings) }))} emptyText="No ingredients yet. Search above or tap a common item." />
+            <IngredientPicker items={d.ings} suggestions={ctx.ingredientNames} setItems={(fn) => setD((x) => ({ ...x, ings: fn(x.ings) }))} emptyText="No ingredients yet. Search above or tap a common item." />
             {E(2, 'ings') && <p role="alert" className="text-sm text-err mt-1">{E(2, 'ings')}</p>}</div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Total time (min) *" error={E(2, 'time') || undefined}><input inputMode="numeric" value={d.time} onChange={(e) => set({ time: e.target.value.replace(/\D/g, '') })} className={`${inputCls} ${E(2, 'time') ? 'border-err' : ''}`} placeholder="30" /></Field>

@@ -9,7 +9,10 @@ const router = Router();
 // GET /api/favourites/ids -> ["64f...", "64a..."]  (what the heart buttons need)
 router.get('/ids', requireAuth, async (req, res) => {
   const user = await User.findById(req.user.id);
-  res.json(user ? user.favourites.map(String) : []);
+  if (!user) return res.json([]);
+  // ignore ids of recipes that were deleted earlier
+  const alive = await Recipe.find({ _id: { $in: user.favourites } }).select('_id').lean();
+  res.json(alive.map((r) => String(r._id)));
 });
 
 // GET /api/favourites -> full recipe objects
