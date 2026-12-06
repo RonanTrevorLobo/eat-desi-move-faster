@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import type { GItem } from './api'
 import { Button, Chip, Icon, IconButton, Sheet, inputCls } from './ui'
+import { AutoInput } from './autocomplete'
+import { rankSuggestions } from './suggest'
 
 const AISLE: Record<string, string> = { Produce: '#9BE7A8', 'Grains & Pulses': '#FFD36B', Dairy: '#BFE0FF', Spices: '#FFA98A', Protein: '#F6A9CB', Pantry: '#E4E4E4', Other: '#E4E4E4' }
 
@@ -13,14 +15,15 @@ export type GroceryOps = {
   clear: (onlyDone: boolean) => void
 }
 
-export function GrocerySheet({ open, onClose, grocery, ops }: { open: boolean; onClose: () => void; grocery: GItem[]; ops: GroceryOps }) {
+export function GrocerySheet({ open, onClose, grocery, ops, suggestions = [] }: { open: boolean; onClose: () => void; grocery: GItem[]; ops: GroceryOps; suggestions?: string[] }) {
   const [name, setName] = useState(''); const [qty, setQty] = useState('')
-  const add = (e: React.FormEvent) => { e.preventDefault(); if (!name.trim()) return; ops.add(name.trim(), qty); setName(''); setQty('') }
+  const add = (e?: React.FormEvent) => { e?.preventDefault(); if (!name.trim()) return; ops.add(name.trim(), qty); setName(''); setQty('') }
   const groups = Array.from(new Set(grocery.map((g) => g.cat))); const done = grocery.filter((g) => g.done).length
   return (
     <Sheet open={open} onClose={onClose} title="Shopping list" side>
       <form onSubmit={add} className="flex gap-2 mb-5">
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Add item" aria-label="Item" className={inputCls} />
+        <AutoInput value={name} onChange={setName} suggestions={rankSuggestions(suggestions, name, grocery.map((g) => g.name))} onPick={setName} onEnter={() => add()} allowCustom
+          placeholder="Add item" ariaLabel="Item" inputClassName={inputCls} className="flex-1" />
         <input value={qty} onChange={(e) => setQty(e.target.value)} placeholder="Qty" aria-label="Quantity" className={inputCls + ' !w-24'} />
         <Button aria-label="Add item" className="!px-4"><Icon n="plus" /></Button>
       </form>

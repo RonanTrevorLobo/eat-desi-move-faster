@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
 import Recipe from '../models/Recipe.js';
+import User from '../models/User.js';
 import { requireAuth } from '../middleware/auth.js';
 import { CATEGORIES, DIET_TYPES, ZONES, MEALS } from '../utils/constants.js';
 import { guessAisle } from '../utils/aisle.js';
@@ -139,6 +140,8 @@ router.delete('/:id', requireAuth, async (req, res) => {
   if (!canEdit(recipe, req.user)) return res.status(403).json({ error: 'You can only delete your own recipes' });
 
   await recipe.deleteOne();
+  // remove it from every user's Saved list so nobody is left with a dead heart
+  await User.updateMany({ favourites: recipe._id }, { $pull: { favourites: recipe._id } });
   res.json({ ok: true });
 });
 
