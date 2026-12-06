@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { api, type ApiPlan } from './api'
 import type { Ctx } from './shared'
-import { Button, Chip, Sheet, Stat } from './ui'
+import { Button, CHIP_FIT, Chip, Sheet, Stat } from './ui'
 
 /** All distinct recipes used in a plan, found in the loaded recipe list (used for the shopping list). */
 const recipesOf = (plan: ApiPlan, ctx: Ctx) => {
@@ -24,7 +24,7 @@ export function PlanView({ plan, ctx, saved }: { plan: ApiPlan; ctx: Ctx; saved?
   }
   return (
     <div className="rise bg-sf text-sfg border-[3px] border-ink rounded-3xl shadow-[6px_6px_0_var(--sh)] overflow-hidden max-w-md">
-      {plan.days.length > 1 && <div className="flex overflow-x-auto no-scrollbar gap-2 p-3 bg-hd">{plan.days.map((p, i) => <Chip key={p.day} selected={day === i} onBg onClick={() => setDay(i)} className="text-hdfg">Day {i + 1}</Chip>)}</div>}
+      {plan.days.length > 1 && <div className="flex flex-wrap gap-2 p-3 bg-hd">{plan.days.map((p, i) => <Chip key={p.day} selected={day === i} onBg onClick={() => setDay(i)} className={`${CHIP_FIT} text-hdfg`}>Day {i + 1}</Chip>)}</div>}
       <ul>{d.meals.map((m) => (
         <li key={m.slot} className="px-4 py-3 flex justify-between gap-3 items-start border-b-2 border-dashed border-sfg/25">
           <div className="min-w-0"><span className="text-xs font-extrabold uppercase tracking-[.16em] text-smute">{m.slot}</span>

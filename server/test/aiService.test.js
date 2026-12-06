@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { askAI, buildSystemPrompt } from '../src/utils/aiService.js';
+import { askAI, buildSystemPrompt, buildInfoPrompt, parseIntent, classifyIntentWithAI } from '../src/utils/aiService.js';
 
 // A tiny fake "AI company" server, so we can test our code without internet, a key, or cost.
 function startFakeAI(handler) {
@@ -71,4 +71,46 @@ test('buildSystemPrompt tells the model the diet, allergies, pantry and the reci
   assert.match(prompt, /onion, paneer/);
   assert.match(prompt, /Paneer kaathi roll/);
   assert.match(prompt, /never suggest meat to a vegetarian/);
+});
+
+test('askAI passes maxTokens and temperature when given (used by the tiny intent check)', async () => {
+  let seen;
+  const server = await startFakeAI((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      seen = JSON.parse(body);
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: '{"intent":"info"}' } }] }));
+    });
+  });
+  process.env.AI_API_KEY = 'k';
+  process.env.AI_BASE_URL = `http://127.0.0.1:${server.address().port}/v1`;
+  const intent = await classifyIntentWithAI('is a weekly plan good for weight loss?');
+  stop(server);
+  assert.equal(intent, 'info');
+  assert.equal(seen.max_tokens, 16);
+  assert.equal(seen.temperature, 0);
+});
+
+test('parseIntent reads the label and is safe with junk or no text', () => {
+  assert.equal(parseIntent('{"intent":"recipes"}'), 'recipes');
+  assert.equal(parseIntent('Sure! {"intent": "plan"} done'), 'plan');
+  assert.equal(parseIntent('{"intent":"banana"}'), null);
+  assert.equal(parseIntent('not json'), null);
+  assert.equal(parseIntent(null), null);
+});
+
+test('classifyIntentWithAI returns null when there is no key', async () => {
+  delete process.env.AI_API_KEY;
+  assert.equal(await classifyIntentWithAI('anything'), null);
+});
+
+test('buildInfoPrompt asks for plain text and only mentions a card when there is one', () => {
+  const user = { allergies: [] };
+  const withCard = buildInfoPrompt(user, { diet: 'Vegetarian', kcal: 2000 }, { name: 'Palak paneer' });
+  const noCard = buildInfoPrompt(user, { diet: 'Vegetarian', kcal: 2000 }, null);
+  assert.match(withCard, /no markdown, no asterisks/);
+  assert.match(withCard, /Palak paneer/);
+  assert.match(noCard, /No recipe card is shown/);
 });
