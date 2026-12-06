@@ -31,7 +31,8 @@ ${recipeText}`;
 }
 
 // Returns the reply text, or null if no API key is configured. Throws if the API call fails.
-export async function askAI(systemPrompt, history) {
+// options (optional): { maxTokens, temperature }. Existing calls work unchanged.
+export async function askAI(systemPrompt, history, options = {}) {
   const key = process.env.AI_API_KEY;
   if (!key) return null;
 
@@ -42,8 +43,8 @@ export async function askAI(systemPrompt, history) {
     body: JSON.stringify({
       model: process.env.AI_MODEL || 'gpt-4o-mini',
       messages: [{ role: 'system', content: systemPrompt }, ...history],
-      temperature: 0.5,
-      max_tokens: 400,
+      temperature: options.temperature ?? 0.5,
+      max_tokens: options.maxTokens ?? 400,
     }),
     signal: AbortSignal.timeout(20000), // give up after 20 seconds
   });
@@ -54,4 +55,45 @@ export async function askAI(systemPrompt, history) {
   }
   const data = await res.json();
   return data.choices?.[0]?.message?.content?.trim() || null;
+}
+
+// Prompt for general food / health questions ("why is protein important after a workout?").
+// card = the one recipe card shown under the answer, or null when no recipe is clearly relevant.
+export function buildInfoPrompt(user, ctx, card) {
+  const allergyText = user.allergies?.length ? user.allergies.join(', ') : 'none';
+  return `You are Chef AI, a friendly nutrition coach inside the "Eat Desi, Move Faster" app.
+
+RULES
+- Answer the user's question directly in 2 to 5 short sentences (under 120 words).
+- Plain text only: no markdown, no asterisks, no bullet symbols, no headings.
+- General nutrition guidance only. You are not a doctor or dietitian. For medical conditions, allergies or eating disorders, tell the user to see a doctor or registered dietitian.
+- Respect the user's diet type and allergies. Prefer Indian food examples.
+- Only talk about food, nutrition, cooking and healthy eating. Politely decline anything else.
+- Never recommend extreme diets or fewer than 1200 kcal per day.
+
+USER SETTINGS
+Diet: ${ctx.diet}. Allergies: ${allergyText}. Daily goal: ${ctx.kcal} kcal.
+
+${card ? `A recipe card for "${card.name}" is shown under your answer. You may mention it in one short sentence.` : 'No recipe card is shown. Do not mention cards or recipes from the app.'}`;
+}
+
+// Reads {"intent":"info"} from the model's text. Returns 'recipes' | 'info' | 'plan' | null.
+export function parseIntent(text) {
+  try {
+    const found = String(text || '').match(/\{[^}]*\}/);
+    const value = found ? JSON.parse(found[0]).intent : null;
+    return ['recipes', 'info', 'plan'].includes(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+// Only used when the keyword rules cannot decide. Costs about 60 tokens. Returns null if there is no key.
+export async function classifyIntentWithAI(message) {
+  const text = await askAI(
+    'Classify the user message for a recipe app. Reply with ONLY JSON, no other text: {"intent":"recipes"} if they want dishes to cook or eat, {"intent":"plan"} if they want a meal plan, {"intent":"info"} if they ask a general food or health question.',
+    [{ role: 'user', content: message }],
+    { maxTokens: 16, temperature: 0 }
+  );
+  return parseIntent(text);
 }
