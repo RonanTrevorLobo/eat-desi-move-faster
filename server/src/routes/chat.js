@@ -15,6 +15,7 @@ const router = Router();
 router.use(requireAuth);
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // makes typed text safe inside a RegExp
 
 // Picks the best 3 recipes for the message + pantry (same idea as the original Figma prototype):
 // fewer missing ingredients is better, calories close to a quarter of the daily goal is better.
@@ -58,7 +59,7 @@ async function findRelevantOne({ user, diet, kcal, message }) {
   const found = await Recipe.find({ name: rx, dietType: { $in: allowedDietTypes(diet) } }).limit(40).lean();
   const pool = filterForAllergies(filterForDiet(found, diet), user.allergies);
   const hits = (r) => words.filter((w) => new RegExp(`\\b${escapeRegex(w)}`, 'i').test(r.name)).length;
-  const best = [...pool].sort((a, b) => hits(b) - hits(a) || Math.abs(a.calories - kcal / 4) - Math.abs(b.calories - kcal / 4))[0];
+  const best = pool.filter((r) => hits(r) > 0).sort((a, b) => hits(b) - hits(a) || Math.abs(a.calories - kcal / 4) - Math.abs(b.calories - kcal / 4))[0];
   return best ? [best] : [];
 }
 
