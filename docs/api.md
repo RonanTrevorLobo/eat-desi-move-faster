@@ -11,6 +11,9 @@ Error format: validation problems → HTTP 400 `{ "errors": ["..."] }`; everythi
 | POST | /auth/login | | `{email,password}` → `{token,user}` |
 | GET | /auth/me | 🔒 | → user |
 | PUT | /profile | 🔒 | any of `{diet,allergies,kcal,theme}` → user |
+| POST | /auth/forgot-password | | `{email}` → always the same answer `{ok:true,message}` whether or not the email has an account. If it does, a reset link is emailed (one per minute at most) |
+| POST | /auth/reset-password/verify | | `{token}` → `{ok:true,email:"a***@x.com"}` or 400 if the link is invalid/expired |
+| POST | /auth/reset-password | | `{token,password(8+ & a number)}` → `{ok:true}`. The link works once and for 30 minutes; a confirmation email is sent |
 | POST | /profile/calculate | 🔒 | `{age,gender,heightCm,weightKg,activityLevel,goal}` → user with `targets` (and `kcal` set to match) |
 
 ## Recipes and favourites

@@ -1,4 +1,5 @@
 import { DIET_TYPES, ALLERGIES, THEMES, ACTIVITY_LEVELS, GOALS } from '../utils/constants.js';
+import { TOKEN_FORMAT, INVALID_LINK } from '../utils/resetToken.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,4 +52,23 @@ export function validateBody(req, res, next) {
   if (!ACTIVITY_LEVELS.includes(activityLevel)) errors.push('Choose an activity level');
   if (!GOALS.includes(goal)) errors.push('Choose a goal');
   finish(errors, res, next);
+}
+
+// ---- password reset ----
+export function validateForgot(req, res, next) {
+  const { email } = req.body || {};
+  finish(!email || !EMAIL.test(email) ? ['Enter a valid email address'] : [], res, next);
+}
+
+// Only checks the SHAPE of the token. Whether it is real and not expired is checked against the database.
+export function validateVerifyToken(req, res, next) {
+  const { token } = req.body || {};
+  if (typeof token !== 'string' || !TOKEN_FORMAT.test(token)) return res.status(400).json({ error: INVALID_LINK });
+  next();
+}
+
+export function validateReset(req, res, next) {
+  const { token, password } = req.body || {};
+  if (typeof token !== 'string' || !TOKEN_FORMAT.test(token)) return res.status(400).json({ error: INVALID_LINK });
+  finish(!password || password.length < 8 || !/\d/.test(password) ? ['Password needs 8+ characters and a number'] : [], res, next);
 }

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { DIETS, PHOTO } from './data'
 import { THEMES, type Mode, type ThemeId } from './theme'
 import { api, type Account } from './api'
@@ -57,11 +57,16 @@ const Social = ({ icon, label, onClick, disabled }: { icon: ReactNode; label: st
   <button type="button" onClick={onClick} disabled={disabled} data-layer={`Social/${label}`} className="flex-1 min-h-[52px] inline-flex items-center justify-center gap-2 rounded-full border-2 border-ink bg-white text-[#0B1F3A] font-extrabold shadow-[3px_3px_0_var(--sh)] transition-all hover:-translate-y-0.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-45 disabled:pointer-events-none outline-none focus-visible:ring-4 ring-ac">{icon}{label}</button>
 )
 
-type Screen = 'welcome' | 'login' | 'signup' | 'forgot'
-export function Auth({ onLogin, onGuest, theme, setTheme, mode }: {
+type Screen = 'welcome' | 'login' | 'signup' | 'forgot' | 'reset'
+// resetToken = the code from the emailed link (/?reset=...). When it exists we open straight on the "new password" screen.
+export function Auth({ onLogin, onGuest, theme, setTheme, mode, resetToken, onResetDone }: {
   onLogin: (a: Account) => void; onGuest: () => void; theme: ThemeId; setTheme: (t: ThemeId) => void; mode: Mode
+  resetToken?: string | null; onResetDone?: () => void
 }) {
-  const [screen, setScreen] = useState<Screen>('welcome')
+  const [screen, setScreen] = useState<Screen>(resetToken ? 'reset' : 'welcome')
+  // leaving the reset screen (success, or a dead link): go to another screen and tell App to forget the token
+  const leaveReset = (next: Screen) => { setScreen(next); onResetDone?.() }
+  if (screen === 'reset') return resetToken ? <ResetPassword token={resetToken} leave={leaveReset} /> : <Login go={setScreen} onLogin={onLogin} />
   if (screen === 'welcome') return <Welcome go={setScreen} onGuest={onGuest} />
   if (screen === 'login') return <Login go={setScreen} onLogin={onLogin} />
   if (screen === 'signup') return <Signup go={setScreen} onLogin={onLogin} theme={theme} setTheme={setTheme} mode={mode} />
@@ -196,16 +201,26 @@ function Signup({ go, onLogin, theme, setTheme, mode }: { go: (s: Screen) => voi
 
 function Forgot({ go }: { go: (s: Screen) => void }) {
   const [email, setEmail] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [sent, setSent] = useState(false)
-  const submit = async (e: React.FormEvent) => { e.preventDefault(); if (!emailOk(email)) { setErr('Enter a valid email address'); return } setBusy(true); await wait(600); setBusy(false); setSent(true) }
+  const [left, setLeft] = useState(0) // seconds until "send again" is allowed (the server also allows one email a minute)
+  useEffect(() => { if (left <= 0) return; const t = setTimeout(() => setLeft(left - 1), 1000); return () => clearTimeout(t) }, [left])
+  const send = async () => {
+    setErr(''); setBusy(true)
+    try { await api.forgotPassword(email.trim().toLowerCase()); setSent(true); setLeft(60) } // POST /api/auth/forgot-password
+    catch (x) { setErr(x instanceof Error ? x.message : 'Could not send the email. Please try again.') }
+    finally { setBusy(false) }
+  }
+  const submit = (e: React.FormEvent) => { e.preventDefault(); if (!emailOk(email)) { setErr('Enter a valid email address'); return } send() }
   return (
     <Shell photo={PHOTO.spices} alt="Colourful Indian spices" quote="No stress. We'll get you back in.">
       {sent ? (
         <div className="space-y-5 text-center rise" data-layer="Forgot/Confirmation">
           <div className="size-24 mx-auto rounded-full bg-ac text-acfg border-[3px] border-ink shadow-[4px_4px_0_var(--sh)] grid place-items-center pop"><Icon n="check" size={48} /></div>
-          <h1 className="text-5xl sm:text-6xl leading-[.9]">Reset by email is not set up</h1>
-          <p className="text-lg font-medium text-mute">This college project does not send emails yet. Ask the app admin to reset the password for <b className="text-fg break-all">{email.trim()}</b>, or create a new account.</p>
+          <h1 className="text-5xl sm:text-6xl leading-[.9]">Check your inbox</h1>
+          <p className="text-lg font-medium text-mute">If an account exists for <b className="text-fg break-all">{email.trim()}</b>, we have sent a link to reset your password. It works for 30 minutes. Not there? Look in your spam folder.</p>
+          {err && <ErrorBox><Icon n="x" size={18} />{err}</ErrorBox>}
           <Button className="w-full !min-h-14 !text-lg" onClick={() => go('login')}>Back to log in</Button>
-          <button onClick={() => setSent(false)} className="min-h-12 font-extrabold underline underline-offset-4 decoration-2 decoration-ac">Use a different email</button>
+          <Button variant="secondary" className="w-full" disabled={left > 0 || busy} onClick={send}>{busy ? <><Spinner />Sending…</> : left > 0 ? `Send again in ${left}s` : 'Send again'}</Button>
+          <button onClick={() => { setSent(false); setErr('') }} className="min-h-12 font-extrabold underline underline-offset-4 decoration-2 decoration-ac">Use a different email</button>
         </div>
       ) : (
         <form onSubmit={submit} className="space-y-4" data-layer="Forgot">
@@ -214,6 +229,68 @@ function Forgot({ go }: { go: (s: Screen) => void }) {
           <AuthInput id="fg-email" label="Email" type="email" inputMode="email" value={email} onChange={(v) => { setEmail(v); setErr('') }} autoComplete="email" placeholder="you@example.com" error={!!err} disabled={busy} />
           <Button className="w-full !min-h-14 !text-lg" disabled={!email.trim() || busy}>{busy ? <><Spinner />Sending…</> : 'Send reset link'}</Button>
           <p className="text-center"><LinkBtn onClick={() => go('login')}>Back to log in</LinkBtn></p>
+        </form>)}
+    </Shell>
+  )
+}
+
+/** Where the emailed link lands (/?reset=TOKEN): checks the link first, then asks for the new password twice. */
+function ResetPassword({ token, leave }: { token: string; leave: (next: Screen) => void }) {
+  const [state, setState] = useState<'checking' | 'ok' | 'bad' | 'done'>('checking')
+  const [who, setWho] = useState(''); const [problem, setProblem] = useState('')
+  const [pw, setPw] = useState(''); const [pw2, setPw2] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [tried, setTried] = useState(false)
+  useEffect(() => {
+    let alive = true
+    api.verifyResetToken(token) // POST /api/auth/reset-password/verify
+      .then((r) => { if (alive) { setWho(r.email); setState('ok') } })
+      .catch((x) => { if (alive) { setProblem(x instanceof Error ? x.message : 'This reset link is invalid or has expired.'); setState('bad') } })
+    return () => { alive = false }
+  }, [token])
+  const score = RULES.filter(([, f]) => f(pw)).length
+  const meter = ['#D1495B', '#FF8A1F', '#FFC857', '#17A06B'][Math.max(0, score - 1)]
+  const e = { pw: pw.length < 8 || !/\d/.test(pw) ? 'Use 8+ characters and at least one number' : '', pw2: pw2 !== pw ? 'The two passwords do not match' : '' }
+  const FieldErr = ({ m }: { m: string }) => (tried && m ? <p role="alert" className="mt-1.5 inline-block rounded-lg bg-[#FFE0E3] text-[#7A1626] font-bold px-2.5 py-1 text-sm">{m}</p> : null)
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault(); setTried(true); setErr('')
+    if (e.pw || e.pw2) return
+    setBusy(true)
+    try { await api.resetPassword(token, pw); setState('done') } // POST /api/auth/reset-password
+    catch (x) {
+      const msg = x instanceof Error ? x.message : 'Could not reset the password. Please try again.'
+      if (/invalid or has expired/.test(msg)) { setProblem(msg); setState('bad') } else setErr(msg)
+    } finally { setBusy(false) }
+  }
+  return (
+    <Shell photo={PHOTO.spices} alt="Colourful Indian spices" quote="A fresh start. Same great food.">
+      {state === 'checking' && <p role="status" className="text-center font-display text-4xl py-16">Checking your link…</p>}
+      {state === 'bad' && (
+        <div className="space-y-5 text-center rise" data-layer="Reset/Invalid">
+          <div className="size-24 mx-auto rounded-full bg-[#FFE0E3] text-[#7A1626] border-[3px] border-ink shadow-[4px_4px_0_var(--sh)] grid place-items-center"><Icon n="x" size={48} /></div>
+          <h1 className="text-5xl sm:text-6xl leading-[.9]">This link can't be used</h1>
+          <p className="text-lg font-medium text-mute">{problem}</p>
+          <Button className="w-full !min-h-14 !text-lg" onClick={() => leave('forgot')}>Send me a new link</Button>
+          <p><LinkBtn onClick={() => leave('login')}>Back to log in</LinkBtn></p>
+        </div>)}
+      {state === 'done' && (
+        <div className="space-y-5 text-center rise" data-layer="Reset/Done">
+          <div className="size-24 mx-auto rounded-full bg-ac text-acfg border-[3px] border-ink shadow-[4px_4px_0_var(--sh)] grid place-items-center pop"><Icon n="check" size={48} /></div>
+          <h1 className="text-5xl sm:text-6xl leading-[.9]">Password updated</h1>
+          <p className="text-lg font-medium text-mute">You can now log in with your new password.</p>
+          <Button className="w-full !min-h-14 !text-lg" onClick={() => leave('login')}>Log in</Button>
+        </div>)}
+      {state === 'ok' && (
+        <form onSubmit={submit} className="space-y-4" data-layer="Reset/Form">
+          <Heading sub={`Choose a new password for ${who}.`}>New password</Heading>
+          {err && <ErrorBox><Icon n="x" size={18} />{err}</ErrorBox>}
+          <div>
+            <AuthInput id="rp-pw" label="New password" type="password" value={pw} onChange={(v) => { setPw(v); setErr('') }} autoComplete="new-password" placeholder="Create a new password" error={tried && !!e.pw} disabled={busy} /><FieldErr m={e.pw} />
+            <div className="mt-3 flex gap-1.5" aria-hidden>{[0, 1, 2, 3].map((i) => <span key={i} className="h-2.5 flex-1 rounded-full border-2 border-fg/60" style={{ background: i < score ? meter : 'transparent' }} />)}</div>
+            <p className="mt-1.5 text-sm font-extrabold uppercase tracking-[.12em]">Strength: {pw ? ['Weak', 'Weak', 'Okay', 'Good', 'Strong'][score] : '-'}</p>
+            <div className="mt-2 flex flex-wrap gap-2">{RULES.map(([l, f]) => <span key={l} className={`inline-flex items-center gap-1 min-h-9 px-3 rounded-full text-sm font-bold border-2 ${f(pw) ? 'bg-ok text-okfg border-ok' : 'border-fg/60 text-fg'}`}>{f(pw) && <Icon n="check" size={13} />}{l}</span>)}</div>
+          </div>
+          <div><AuthInput id="rp-pw2" label="Confirm password" type="password" value={pw2} onChange={(v) => { setPw2(v); setErr('') }} autoComplete="new-password" placeholder="Type it again" error={tried && !!e.pw2} disabled={busy} /><FieldErr m={e.pw2} /></div>
+          <Button className="w-full !min-h-14 !text-lg" disabled={busy}>{busy ? <><Spinner />Saving…</> : 'Save new password'}</Button>
+          <p className="text-center"><LinkBtn onClick={() => leave('login')}>Cancel</LinkBtn></p>
         </form>)}
     </Shell>
   )
