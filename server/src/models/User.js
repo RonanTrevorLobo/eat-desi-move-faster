@@ -26,6 +26,9 @@ const userSchema = new mongoose.Schema(
     targets: { bmr: Number, tdee: Number, calories: Number, protein: Number, carbs: Number, fat: Number },
 
     favourites: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Recipe' }],
+
+    // Password reset: only the HASH of the emailed token is stored (never the token itself)
+    passwordReset: { tokenHash: String, expiresAt: Date, requestedAt: Date },
   },
   {
     timestamps: true,
@@ -34,11 +37,14 @@ const userSchema = new mongoose.Schema(
       transform: (doc, ret) => {
         delete ret.passwordHash;
         delete ret.favourites;
+        delete ret.passwordReset;
         delete ret.__v;
         return ret;
       },
     },
   }
 );
+
+userSchema.index({ 'passwordReset.tokenHash': 1 }, { sparse: true }); // finding a user by reset token is fast
 
 export default mongoose.model('User', userSchema);
