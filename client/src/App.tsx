@@ -28,6 +28,9 @@ export default function App() {
   const [user, setUser] = useState<Account | null>(null)             // who is logged in (from the server)
   const [booting, setBooting] = useState(() => api.hasToken())       // true while we check a saved login token
   const [guest, setGuest] = useStored<boolean>('guest', false)
+  // Opened from the "reset your password" email (/?reset=TOKEN)? Keep the code in memory and remove it from the address bar at once.
+  const [resetToken, setResetToken] = useState<string | null>(() => new URLSearchParams(location.search).get('reset'))
+  useEffect(() => { if (new URLSearchParams(location.search).has('reset')) history.replaceState(null, '', location.pathname) }, [])
   const [theme, setTheme] = useStored<ThemeId>('theme', 'sun')
   const [mode, setMode] = useStored<Mode>('mode', 'dark')
   const [raw, setRaw] = useState<ApiRecipe[]>([])                    // recipes exactly as the API sends them
@@ -124,6 +127,7 @@ export default function App() {
 
   const login = (a: Account) => { setUser(a); setGuest(false); setTheme(a.theme); setTab('chef'); scrollTo({ top: 0 }) }
   const logout = () => { api.logout(); setUser(null); setGuest(false); setTab('home'); scrollTo({ top: 0 }) }
+  if (resetToken) return <Auth onLogin={login} onGuest={() => { setGuest(true); setTab('home') }} theme={theme} setTheme={setTheme} mode={mode} resetToken={resetToken} onResetDone={() => setResetToken(null)} />
   if (booting) return <div className="min-h-screen grid place-items-center bg-bg text-fg font-display text-5xl" role="status">Loading…</div>
   if (!user && !guest) return <Auth onLogin={login} onGuest={() => { setGuest(true); setTab('home') }} theme={theme} setTheme={setTheme} mode={mode} />
   const initials = user ? user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase() : ''

@@ -68,6 +68,11 @@ export const api = {
   saveProfile: (body: Partial<Pick<Account, 'diet' | 'allergies' | 'kcal' | 'theme'>>) => request<Account>('/profile', { method: 'PUT', body }),
   calculateProfile: (body: BodyStats) => request<Account>('/profile/calculate', { method: 'POST', body }),
 
+  // ----- forgot / reset password -----
+  forgotPassword: (email: string) => request<{ ok: true; message: string }>('/auth/forgot-password', { method: 'POST', body: { email } }),
+  verifyResetToken: (token: string) => request<{ ok: true; email: string }>('/auth/reset-password/verify', { method: 'POST', body: { token } }),
+  resetPassword: (token: string, password: string) => request<{ ok: true }>('/auth/reset-password', { method: 'POST', body: { token, password } }),
+
   // ----- recipes -----
   getRecipes: () => request<{ recipes: ApiRecipe[] }>('/recipes?limit=2000').then((d) => d.recipes),
   createRecipe: (body: unknown) => request<ApiRecipe>('/recipes', { method: 'POST', body }),
